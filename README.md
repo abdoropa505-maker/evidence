@@ -61,7 +61,10 @@ With the guard emptied, that is `open_reached_path()` returning true, the same t
 
 **Claim.** `brainctl backup` writes one archive: the database, the security log and the anchors, with a manifest holding every member's sha256 and a digest over every row of every table. `brainctl restore` rebuilds the brain from that archive and prints the expected and the actual value of each check side by side. In the run below the whole directory was deleted, the restore went into an empty directory, and the digest over every row of every table was the same before and after.
 
-**Artifact.** [artifacts/backup-restore-20270101T080521Z.txt](artifacts/backup-restore-20270101T080521Z.txt), the log of one run on 2027-01-01T08:05:22Z, Linux x86-64, go1.26.6.
+**Artifact.** Two files in this repository:
+
+- [artifacts/backup-restore-scenario.sh](artifacts/backup-restore-scenario.sh), the script that runs the sequence and prints the numbers.
+- [artifacts/backup-restore-20270101T080521Z.txt](artifacts/backup-restore-20270101T080521Z.txt), the log of one run on 2027-01-01T08:05:22Z, Linux x86-64, go1.26.6.
 
 | check | value |
 | --- | --- |
@@ -83,7 +86,7 @@ scripts/backup-restore-scenario.sh out.txt   # the whole sequence above, run fro
 
 **What it does not prove.**
 
-- **The source is private.** This log is a record of one run, not a test you can execute. You can read the numbers; you cannot re-run them from here. That is the limit of this entry.
+- **The source is private.** The script and the log are published here, but the program they run is not, so this run cannot be reproduced independently. You can read the procedure and the numbers it printed. You cannot execute them. That is the limit of this entry.
 - A backup does not make the original trustworthy. If the database was tampered with before the backup, the archive is a faithful copy of a tampered database. The off-machine anchor that would catch that is not configured.
 - Whoever holds both the database and the archive can replace both.
 - Nothing is scheduled. The command is run by hand.
