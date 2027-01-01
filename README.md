@@ -6,24 +6,62 @@ Every number on this page comes from the artifact linked beside it. Nothing here
 
 | # | Entry | Artifact |
 | --- | --- | --- |
-| 1 | iDroid kernel: the file an `open` reaches is the file the container check judged | [tiann/iDroid#6353](https://github.com/tiann/iDroid/pull/6353) |
-| 2 | Central Agent Brain: back up, delete the whole directory, restore, compare digests | [run log](artifacts/backup-restore-20270101T080521Z.txt) |
-| 3 | iDroid kernel: the cdhash comes from the strongest CodeDirectory, the way XNU does it | [tiann/iDroid#6357](https://github.com/tiann/iDroid/pull/6357) |
+| 1 | iDroid kernel: the cdhash comes from the strongest CodeDirectory, the way XNU does it | [tiann/iDroid#6357](https://github.com/tiann/iDroid/pull/6357) |
+| 2 | iDroid kernel: an open can reach a file the container check did not judge. Found, tested, closed | [tiann/iDroid#6353](https://github.com/tiann/iDroid/pull/6353) |
+| 3 | Central Agent Brain: back up, delete the whole directory, restore, compare digests | [run log](artifacts/backup-restore-20270101T080521Z.txt) and [script](artifacts/backup-restore-scenario.sh) |
 
 Checked on 2027-01-01.
 
 ---
 
-## 1. iDroid kernel: the file an `open` reaches is the file the container check judged
+## 1. iDroid kernel: the cdhash comes from the strongest CodeDirectory
 
-**Claim.** `do_open_impl()` asked the sandbox policy about the resolved path string and then opened that same string by name. The host looks every name up again, so another thread of the same app could put a symbolic link where a path component was, between the check and the open: the check answered about the app's own file, and the open reached another app's container, or a file outside the guest root. The change holds the folder the last component is in, before the open, and issues the open inside it.
+**Claim.** XNU chooses which CodeDirectory a cdhash comes from by hash strength, not by slot order. `hashPriorities[]` in `bsd/kern/ubc_subr.c` is SHA1, SHA256_TRUNCATED, SHA256, SHA384, and `cs_validate_csblob()` keeps the candidate with the highest `hash_rank()`. iDroid's parser only ever took the cdhash from a SHA-256 directory, so a binary signed with SHA-384 answered `csops(CS_OPS_CDHASH)` with 20 zero bytes while `csops(CS_OPS_STATUS)` still reported `CS_VALID`, and a binary carrying both SHA-256 and SHA-384 got the SHA-256 hash where XNU answers with the SHA-384 one. The change ranks the directories the way XNU does and takes the cdhash with that directory's own hash.
 
 **Artifact.**
 
-- Pull request: https://github.com/tiann/iDroid/pull/6353, open, not merged
-- Head: `da0fd3c53655a237bf844c6a94d733763ab2e4c5`, 6 commits, 6 files, +398 −3
-- Test: `tests/host/opentoctou.cpp`, new in this branch
-- History: an automated review of the first version found that the guard ran after the open, so a folder swapped under it could still create or truncate the file it reached. Commit `da0fd3c` is that fix.
+- Pull request: https://github.com/tiann/iDroid/pull/6357, open, 3 commits, 3 files, +335 −44, head `7b055d98c9dfdb886b6489a1f921fe5f585ddf85`
+- Automated review on that head: "All stages passed (1 Minor, 1 Nit)", with Requirement Pass, Approach Pass and Code Reviewed. The review is read-only; it did not run the code.
+- CI on that head: 17 checks, 11 passed, 6 skipped, 0 failed, including `guest` and `local`. Per-check record: https://github.com/tiann/iDroid/commit/7b055d98c9dfdb886b6489a1f921fe5f585ddf85/checks
+- XNU reference: https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/ubc_subr.c, `hashPriorities[]` and `hash_rank()`
+- Test: `tests/host/codesigntest.cpp`, 131 checks, 0 failures
+
+Before and after, on synthetic signatures:
+
+| case | before | after |
+| --- | --- | --- |
+| SHA-384 only | `has_cdhash=0`, cdhash `0000000000000000000000000000000000000000` | `has_cdhash=1`, cdhash `3ce032592aaef0c64c48e54d7e89642cd89bdbbb` |
+| SHA-256 + SHA-384 | `has_cdhash=1`, cdhash `edd243ca0096037d8d73c1e139b3c05f1bdcd197` (SHA-256) | `has_cdhash=1`, cdhash `3ce032592aaef0c64c48e54d7e89642cd89bdbbb` (SHA-384) |
+
+The expected value was computed outside the code, with `hashlib.sha384(cd).hexdigest()[:20]` on the same synthetic CodeDirectory: `3ce032592aaef0c64c48e54d7e89642cd89bdbbb`.
+
+**Reproduce.**
+
+```sh
+git clone --filter=blob:none https://github.com/tiann/iDroid.git
+cd iDroid
+git fetch origin pull/6357/head:pr6357
+git checkout pr6357
+c++ -std=gnu++20 -O2 -fno-exceptions -fno-rtti tests/host/codesigntest.cpp -o /tmp/cs && /tmp/cs
+```
+
+**What it does not prove.**
+
+- The kernel was built, not booted. Nothing here says how a real guest behaves with it. What a device would show: the guest boots, apps launch, and for a running process `csops(CS_OPS_CDHASH)` equals the cdhash Security.framework derives from that process's file.
+- It does not explain any report of a signature being rejected, and no such report was measured with this change.
+- XNU rejects a signature that carries two CodeDirectories of the same hash type. This change keeps the first one, as before. Matching that rejection is not part of it.
+- The pull request is open, not merged.
+
+## 2. iDroid kernel: an open can reach a file the container check did not judge
+
+**Claim.** `do_open_impl()` asks the sandbox policy about the resolved path string and then opens that same string by name. The host looks every name up again, so another thread of the same app can put a symbolic link where a path component was, between the check and the open: the check answers about the app's own file and the open reaches another app's container, or a host file outside the guest root. A host test shows the case is real and that a guard on the open closes it. The change that held the folder across the open is closed, not merged.
+
+**Artifact.**
+
+- Pull request: https://github.com/tiann/iDroid/pull/6353, closed, not merged. 6 commits, 6 files, +398 −3, head `da0fd3c53655a237bf844c6a94d733763ab2e4c5`. The branch and its pull ref are still readable.
+- Test: `tests/host/opentoctou.cpp`, new in the branch. It shows the unguarded open reaching another app's file and a host file outside the guest root, and then that the guard refuses the descriptor that reached them.
+- With the pin removed, the same test goes red on those four checks and exits 1.
+- The closing comment, written on the pull request at 2027-01-01T08:27:56Z, gives the reason: the change reaches existing open paths (the locked-open helper, `/.vol` file-ID opens, the PTY master, and the descriptor budget), and there was no environment to run the guest tests that cover them. It was closed rather than guessed at on CI.
 
 **Reproduce.**
 
@@ -46,18 +84,16 @@ opentoctou: the file the open reaches is the file the check judged
 EXIT=0
 ```
 
-With the guard emptied, that is `open_reached_path()` returning true, the same test fails all three guard checks and exits 1. Each case first shows that the unguarded open really does reach the other file, so the case is not empty.
-
-**Cost.** On a ten-component path over 20,000 iterations: plain open 2018 ns/op, open plus guard 5229 ns/op (+3211 ns, 2.59 times). `openat2` alone is not the cost (2095 ns against 2069 ns for a plain open); the second lookup, two `fstat`s and a `close` are. The walk used where `openat2` is unavailable measured 20,050 ns/op and only applies there.
-
 **What it does not prove.**
 
-- Nothing was run on a device or inside a guest. The machine is x86-64 and the kernel sources build for arm64 only. The `bsd.cpp` change was compiled for `aarch64-linux-gnu` and read, not executed.
-- It changes behaviour: a name that changes under the open now answers `ELOOP` or `ENOENT` after the retries, where the open used to succeed.
-- A path opened through a folder already held by a descriptor (`VolumePin`, `ObjectPin`) is not checked again.
-- The pull request is open, not merged. Whether it merges is someone else's decision.
+- Closed, not merged. Nothing on this page says the project should take it.
+- The guard was never run against the four existing open paths it touches. That is the reason it was closed, and it is still true.
+- Nothing was run on a device or inside a guest. The test is a host test on x86-64.
+- Both sides of the swap run under the same UID as the host process (`kernel/bsd.cpp:464`, `kernel/bsd.cpp:1252`), so this is a path-handling bug between containers, not a crossing of a user boundary.
+- It changes behaviour: a name that changes under the open answers `ELOOP` or `ENOENT` after the retries, where the open used to succeed.
+- The guard measured 2.59 times the cost of a plain open on a ten-component path: 2018 ns/op against 5229 ns/op over 20,000 iterations.
 
-## 2. Central Agent Brain: back up, lose the directory, restore, compare
+## 3. Central Agent Brain: back up, lose the directory, restore, compare
 
 **Claim.** `brainctl backup` writes one archive: the database, the security log and the anchors, with a manifest holding every member's sha256 and a digest over every row of every table. `brainctl restore` rebuilds the brain from that archive and prints the expected and the actual value of each check side by side. In the run below the whole directory was deleted, the restore went into an empty directory, and the digest over every row of every table was the same before and after.
 
@@ -90,42 +126,6 @@ scripts/backup-restore-scenario.sh out.txt   # the whole sequence above, run fro
 - A backup does not make the original trustworthy. If the database was tampered with before the backup, the archive is a faithful copy of a tampered database. The off-machine anchor that would catch that is not configured.
 - Whoever holds both the database and the archive can replace both.
 - Nothing is scheduled. The command is run by hand.
-
-## 3. iDroid kernel: the cdhash comes from the strongest CodeDirectory
-
-**Claim.** XNU chooses which CodeDirectory a cdhash comes from by hash strength, not by slot order. `hashPriorities[]` in `bsd/kern/ubc_subr.c` is SHA1, SHA256_TRUNCATED, SHA256, SHA384, and `cs_validate_csblob()` keeps the candidate with the highest `hash_rank()`. iDroid's parser only ever took the cdhash from a SHA-256 directory, so a binary signed with SHA-384 answered `csops(CS_OPS_CDHASH)` with 20 zero bytes while `csops(CS_OPS_STATUS)` still reported `CS_VALID`, and a binary carrying both SHA-256 and SHA-384 got the SHA-256 hash where XNU answers with the SHA-384 one. The change ranks the directories the way XNU does and takes the cdhash with that directory's own hash.
-
-**Artifact.**
-
-- Pull request: https://github.com/tiann/iDroid/pull/6357, open, not merged, 3 commits, 3 files, +335 −44
-- XNU reference: https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/ubc_subr.c, `hashPriorities[]` and `hash_rank()`
-- Test: `tests/host/codesigntest.cpp`, 131 checks, 0 failures
-
-Before and after, on synthetic signatures:
-
-| case | before | after |
-| --- | --- | --- |
-| SHA-384 only | `has_cdhash=0`, cdhash `0000000000000000000000000000000000000000` | `has_cdhash=1`, cdhash `3ce032592aaef0c64c48e54d7e89642cd89bdbbb` |
-| SHA-256 + SHA-384 | `has_cdhash=1`, cdhash `edd243ca0096037d8d73c1e139b3c05f1bdcd197` (SHA-256) | `has_cdhash=1`, cdhash `3ce032592aaef0c64c48e54d7e89642cd89bdbbb` (SHA-384) |
-
-The expected value was computed outside the code, with `hashlib.sha384(cd).hexdigest()[:20]` on the same synthetic CodeDirectory: `3ce032592aaef0c64c48e54d7e89642cd89bdbbb`.
-
-**Reproduce.**
-
-```sh
-git clone --filter=blob:none https://github.com/tiann/iDroid.git
-cd iDroid
-git fetch origin pull/6357/head:pr6357
-git checkout pr6357
-c++ -std=gnu++20 -O2 -fno-exceptions -fno-rtti tests/host/codesigntest.cpp -o /tmp/cs && /tmp/cs
-```
-
-**What it does not prove.**
-
-- The kernel was built, not booted. Nothing here says how a real guest behaves with it. What a device would show: the guest boots, apps launch, and for a running process `csops(CS_OPS_CDHASH)` equals the cdhash Security.framework derives from that process's file.
-- It does not explain any report of a signature being rejected, and no such report was measured with this change.
-- XNU rejects a signature that carries two CodeDirectories of the same hash type. This change keeps the first one, as before. Matching that rejection is not part of it.
-- The pull request is open, not merged.
 
 ---
 
