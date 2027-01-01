@@ -23,7 +23,7 @@ Checked on 2027-01-01.
 - Pull request: https://github.com/tiann/iDroid/pull/6357, open, 3 commits, 3 files, +335 −44, head `7b055d98c9dfdb886b6489a1f921fe5f585ddf85`
 - Automated review on that head: "All stages passed (1 Minor, 1 Nit)", with Requirement Pass, Approach Pass and Code Reviewed. The review is read-only; it did not run the code.
 - CI on that head: 17 checks, 11 passed, 6 skipped, 0 failed, including `guest` and `local`. Per-check record: https://github.com/tiann/iDroid/commit/7b055d98c9dfdb886b6489a1f921fe5f585ddf85/checks
-- XNU reference: https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/ubc_subr.c, `hashPriorities[]` and `hash_rank()`
+- XNU reference: https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/ubc_subr.c#L225-L244, `hashPriorities[]` and `hash_rank()`
 - Test: `tests/host/codesigntest.cpp`, 131 checks, 0 failures
 
 Before and after, on synthetic signatures:
@@ -45,6 +45,8 @@ git checkout pr6357
 c++ -std=gnu++20 -O2 -fno-exceptions -fno-rtti tests/host/codesigntest.cpp -o /tmp/cs && /tmp/cs
 ```
 
+It prints 131 lines that start with `ok `, none that start with `not ok`, and ends with `codesigntest: PASS`.
+
 **What it does not prove.**
 
 - The kernel was built, not booted. Nothing here says how a real guest behaves with it. What a device would show: the guest boots, apps launch, and for a running process `csops(CS_OPS_CDHASH)` equals the cdhash Security.framework derives from that process's file.
@@ -59,8 +61,7 @@ c++ -std=gnu++20 -O2 -fno-exceptions -fno-rtti tests/host/codesigntest.cpp -o /t
 **Artifact.**
 
 - Pull request: https://github.com/tiann/iDroid/pull/6353, closed, not merged. 6 commits, 6 files, +398 −3, head `da0fd3c53655a237bf844c6a94d733763ab2e4c5`. The branch and its pull ref are still readable.
-- Test: `tests/host/opentoctou.cpp`, new in the branch. It shows the unguarded open reaching another app's file and a host file outside the guest root, and then that the guard refuses the descriptor that reached them.
-- With the pin removed, the same test goes red on those four checks and exits 1.
+- Test: `tests/host/opentoctou.cpp`, new in the branch. It shows the unguarded open reaching another app's file and a host file outside the guest root, and then that the pinned folder stops it.
 - The closing comment, written on the pull request at 2027-01-01T08:27:56Z, gives the reason: the change reaches existing open paths (the locked-open helper, `/.vol` file-ID opens, the PTY master, and the descriptor budget), and there was no environment to run the guest tests that cover them. It was closed rather than guessed at on CI.
 
 **Reproduce.**
@@ -70,26 +71,30 @@ git clone --filter=blob:none https://github.com/tiann/iDroid.git
 cd iDroid
 git fetch origin pull/6353/head:pr6353
 git checkout pr6353
-g++ -std=gnu++20 -O2 -fno-exceptions -fno-rtti -o /tmp/oc tests/host/opentoctou.cpp kernel/path.cpp kernel/darwin.cpp
+g++ -std=gnu++20 -O2 -fno-exceptions -fno-rtti -o /tmp/oc \
+    tests/host/opentoctou.cpp kernel/path.cpp kernel/darwin.cpp
 /tmp/oc
 ```
 
-It prints, among others:
+It prints 12 lines that start with `PASS`, none that start with `FAIL`, and ends with `opentoctou: the open reaches the file the check judged`. Among them:
 
 ```
+PASS: the folder the last component is in pins
 PASS: the unguarded open reaches another app's file, so the case is real
-PASS: the guard refuses the descriptor that reached it
-PASS: the unguarded open reaches a host file outside the guest root
-opentoctou: the file the open reaches is the file the check judged
-EXIT=0
+PASS: a folder that became a link is refused, not held
+PASS: the other app's file is not truncated
+PASS: the host file outside the guest root is not truncated
+opentoctou: the open reaches the file the check judged
 ```
+
+With the pin removed, that is `pin_folder()` returning no folder, the same test prints 4 lines that start with `FAIL`, 5 with `PASS`, exits 1, and its last line becomes `opentoctou: a name changed under the check still reaches its target`.
 
 **What it does not prove.**
 
 - Closed, not merged. Nothing on this page says the project should take it.
 - The guard was never run against the four existing open paths it touches. That is the reason it was closed, and it is still true.
 - Nothing was run on a device or inside a guest. The test is a host test on x86-64.
-- Both sides of the swap run under the same UID as the host process (`kernel/bsd.cpp:464`, `kernel/bsd.cpp:1252`), so this is a path-handling bug between containers, not a crossing of a user boundary.
+- Both sides of the swap run under the same user as the host process: `kernel/bsd_fs.cpp:1537-1538` says the guest's owner and mode are the ones that count, because "every guest user is the one host user", and `kernel/bsd.cpp:464` says guest processes share the host UID. So this is a path-handling bug between containers, not a crossing of a user boundary.
 - It changes behaviour: a name that changes under the open answers `ELOOP` or `ENOENT` after the retries, where the open used to succeed.
 - The guard measured 2.59 times the cost of a plain open on a ten-component path: 2018 ns/op against 5229 ns/op over 20,000 iterations.
 
