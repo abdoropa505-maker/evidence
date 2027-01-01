@@ -63,7 +63,7 @@ With the guard emptied, that is `open_reached_path()` returning true, the same t
 
 **Artifact.** [artifacts/backup-restore-20270101T080521Z.txt](artifacts/backup-restore-20270101T080521Z.txt), the log of one run on 2027-01-01T08:05:22Z, Linux x86-64, go1.26.6.
 
-| | |
+| check | value |
 | --- | --- |
 | archive sha256 | `16408edf928a12daa25a6d1c87c6adb91d8b22bf5feb33c32d48113ba60c84ef` |
 | state digest before the loss | `877fadbd26fddffa535163f2cd65882d5c6d46fdfbfc0237753948dfc17a4361` |
@@ -103,7 +103,7 @@ Before and after, on synthetic signatures:
 | case | before | after |
 | --- | --- | --- |
 | SHA-384 only | `has_cdhash=0`, cdhash `0000000000000000000000000000000000000000` | `has_cdhash=1`, cdhash `3ce032592aaef0c64c48e54d7e89642cd89bdbbb` |
-| SHA-256 and SHA-384 | `has_cdhash=1`, cdhash `edd243ca0096037d8d73c1e139b3c05f1bdcd197` (SHA-256) | `has_cdhash=1`, cdhash `3ce032592aaef0c64c48e54d7e89642cd89bdbbb` (SHA-384) |
+| SHA-256 + SHA-384 | `has_cdhash=1`, cdhash `edd243ca0096037d8d73c1e139b3c05f1bdcd197` (SHA-256) | `has_cdhash=1`, cdhash `3ce032592aaef0c64c48e54d7e89642cd89bdbbb` (SHA-384) |
 
 The expected value was computed outside the code, with `hashlib.sha384(cd).hexdigest()[:20]` on the same synthetic CodeDirectory: `3ce032592aaef0c64c48e54d7e89642cd89bdbbb`.
 
