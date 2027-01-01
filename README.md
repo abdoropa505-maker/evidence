@@ -20,11 +20,10 @@ Checked on 2027-01-01.
 
 **Artifact.**
 
-- Pull request: https://github.com/tiann/iDroid/pull/6357, open, 3 commits, 3 files, +335 −44, head `7b055d98c9dfdb886b6489a1f921fe5f585ddf85`
-- Automated review on that head: "All stages passed (1 Minor, 1 Nit)", with Requirement Pass, Approach Pass and Code Reviewed. The review is read-only; it did not run the code.
-- CI on that head: 17 checks, 11 passed, 6 skipped, 0 failed, including `guest` and `local`. Per-check record: https://github.com/tiann/iDroid/commit/7b055d98c9dfdb886b6489a1f921fe5f585ddf85/checks
+- Pull request: https://github.com/tiann/iDroid/pull/6357, open, 5 commits, 3 files, +423 −47, head `e61ada69638a4a9f57127187d583a8ffcf5d929d`
+- Automated review: the first review passed all stages with 1 Minor and 1 Nit. The follow-up review on this head reports "All stages passed" and "No reportable code issues found." Both reviews are read-only; they do not run the code.
 - XNU reference: https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/ubc_subr.c#L225-L244, `hashPriorities[]` and `hash_rank()`
-- Test: `tests/host/codesigntest.cpp`, 131 checks, 0 failures
+- Test: `tests/host/codesigntest.cpp`, 137 checks, 0 failures
 
 Before and after, on synthetic signatures:
 
@@ -45,7 +44,7 @@ git checkout pr6357
 c++ -std=gnu++20 -O2 -fno-exceptions -fno-rtti tests/host/codesigntest.cpp -o /tmp/cs && /tmp/cs
 ```
 
-It prints 131 lines that start with `ok `, none that start with `not ok`, and ends with `codesigntest: PASS`.
+It prints 137 lines that start with `ok `, none that start with `not ok`, and ends with `codesigntest: PASS`.
 
 **What it does not prove.**
 
