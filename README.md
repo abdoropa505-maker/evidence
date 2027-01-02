@@ -1,6 +1,6 @@
 # Evidence
 
-Three pieces of work. Each entry says what it claims, where you can see it happen, the command that reproduces it, and what it does not prove.
+Five entries, and one thing we do not claim. Each entry says what it claims, where you can see it happen, the command that reproduces it, and what it does not prove.
 
 Every number on this page comes from the artifact linked beside it. Nothing here is a claim about how good the work is.
 
@@ -9,8 +9,10 @@ Every number on this page comes from the artifact linked beside it. Nothing here
 | 1 | iDroid kernel: the cdhash comes from the strongest CodeDirectory, the way XNU does it | [tiann/iDroid#6357](https://github.com/tiann/iDroid/pull/6357) |
 | 2 | iDroid kernel: an open can reach a file the container check did not judge. Found, tested, closed | [tiann/iDroid#6353](https://github.com/tiann/iDroid/pull/6353) |
 | 3 | Central Agent Brain: back up, delete the whole directory, restore, compare digests | [run log](artifacts/backup-restore-20270101T080521Z.txt) and [script](artifacts/backup-restore-scenario.sh) |
+| 4 | iDroid: eight changes merged on 2 January, and the host test that came with each | table below |
+| 5 | iDroid kernel: a read open answers by the guest's mode, and the refusal keeps a record lock | [tiann/iDroid#5906](https://github.com/tiann/iDroid/pull/5906) |
 
-Checked on 2027-01-01.
+Entries 1 to 3 were checked on 2027-01-01, entries 4 and 5 on 2027-01-02.
 
 ---
 
@@ -20,7 +22,7 @@ Checked on 2027-01-01.
 
 **Artifact.**
 
-- Pull request: https://github.com/tiann/iDroid/pull/6357, open, 5 commits, 3 files, +423 −47, head `e61ada69638a4a9f57127187d583a8ffcf5d929d`
+- Pull request: https://github.com/tiann/iDroid/pull/6357, merged on 2027-01-02T02:15:07Z by tiann into `main`, merge commit `5cd97f30449e14afb4681fe71bb16be1829d649e`. 5 commits, 3 files, +423 −47, head `e61ada69638a4a9f57127187d583a8ffcf5d929d`
 - Automated review: the first review passed all stages with 1 Minor and 1 Nit. The follow-up review on this head reports "All stages passed" and "No reportable code issues found." Both reviews are read-only; they do not run the code.
 - CI on that head: 17 checks, 11 passed, 6 skipped, 0 failed, including `guest` and `local`. Per-check record: https://github.com/tiann/iDroid/commit/e61ada69638a4a9f57127187d583a8ffcf5d929d/checks
 - XNU reference: https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/ubc_subr.c#L225-L244, `hashPriorities[]` and `hash_rank()`
@@ -52,7 +54,7 @@ It prints 137 lines that start with `ok `, none that start with `not ok`, and en
 - The kernel was built, not booted. Nothing here says how a real guest behaves with it. What a device would show: the guest boots, apps launch, and for a running process `csops(CS_OPS_CDHASH)` equals the cdhash Security.framework derives from that process's file.
 - It does not explain any report of a signature being rejected, and no such report was measured with this change.
 - XNU rejects a signature that carries two CodeDirectories of the same hash type. This change keeps the first one, as before. Matching that rejection is not part of it.
-- The pull request is open, not merged.
+- Merged on 2 January, after the newest release (v0.15.2, published 2027-01-01T13:41:23Z), so no release carries it yet.
 
 ## 2. iDroid kernel: an open can reach a file the container check did not judge
 
@@ -132,6 +134,82 @@ scripts/backup-restore-scenario.sh out.txt   # the whole sequence above, run fro
 - Whoever holds both the database and the archive can replace both.
 - Nothing is scheduled. The command is run by hand.
 
+## 4. iDroid: eight changes merged on 2 January
+
+**Claim.** Eight pull requests of mine were merged into tiann/iDroid on 2 January 2027, between 02:08:55Z and 02:15:32Z, all by the project's owner tiann. Five change the kernel, one changes the installer, one adds a test, one changes a documentation file. Seven of the eight carry a test that names the behaviour the change is about.
+
+**Artifact.**
+
+| PR | what changed | files | test in the same change | merged (UTC) | merge commit |
+| --- | --- | --- | --- | --- | --- |
+| [#6360](https://github.com/tiann/iDroid/pull/6360) | `KNOWN-ISSUES.md`: a note on the ref-key refusal | 1, +3 | none, documentation | 02:08:55 | `7a9f8e02365cd50b883520b2b255c4c38cf0d08f` |
+| [#6189](https://github.com/tiann/iDroid/pull/6189) | `tests/host/test_spawn_console.py`: holds the spawn OPEN action to its console exception | 1, +223 | the test itself | 02:09:01 | `7d100fe9428dbef34321384666c1855fad8f1683` |
+| [#6282](https://github.com/tiann/iDroid/pull/6282) | installer: an app that links Intents.framework is granted `com.apple.developer.siri` | 5, +275 −31 | `adhocsigntest.cpp`, `signtest.cpp` | 02:14:36 | `6d5d55f0a598d661bb4566d72c148dad23a16b44` |
+| [#6227](https://github.com/tiann/iDroid/pull/6227) | `kernel/mach.cpp`: `task_name_for_pid` answers only the task itself, root, a caller with the same real and effective uid, or the entitlement | 2, +91 −5 | `taskporttest.cpp` | 02:14:42 | `a69b6d58c2274f5c47cbba63d6e616dcce7be23f` |
+| [#6357](https://github.com/tiann/iDroid/pull/6357) | `kernel/codesign.cpp`: the cdhash from the strongest CodeDirectory (entry 1) | 3, +423 −47 | `codesigntest.cpp` | 02:15:07 | `5cd97f30449e14afb4681fe71bb16be1829d649e` |
+| [#6365](https://github.com/tiann/iDroid/pull/6365) | `kernel/proc.cpp`: `idroid-anisetted`, the name the package installs, is a protected daemon | 2, +3 −3 | `locktest.cpp` | 02:15:12 | `08dfe61cc6805e653f5c7ec689d75f9bdcfbd4b5` |
+| [#6411](https://github.com/tiann/iDroid/pull/6411) | `kernel/iosurface.cpp`: the lead an `IOSurfaceOffset` puts before the rows is backed on top of the size the creator gave, not taken out of it | 2, +28 −7 | `iosurfacetest.cpp` | 02:15:19 | `79db3231e748cd8c5fd76fd7de622ae7ed118473` |
+| [#6444](https://github.com/tiann/iDroid/pull/6444) | `kernel/mig.cpp`: `host_get_special_port`, `host_set_special_port` and `host_get_io_main` are served only from the host or host_priv port, and a set only from root | 2, +98 −6 | `specialporttest.cpp` | 02:15:32 | `00ad8a9f028c26389e32578731856d15ba55eec4` |
+
+**Reproduce.** The host tests are built for aarch64 Linux; the whole suite is:
+
+```sh
+git clone --filter=blob:none https://github.com/tiann/iDroid.git
+cd iDroid
+git checkout 00ad8a9f028c26389e32578731856d15ba55eec4
+IDROID_TARGET=local scripts/test-host.sh
+```
+
+Each C++ test prints a line only when a check fails (`FAIL <what>: <got>, not <want>`) and the run ends with `done`; a failure exits non-zero. The Python test in #6189 is `python3 -m unittest discover -s tests/host -p 'test_*.py'`.
+
+**What it does not prove.**
+
+- Merged means the project's owner took the change. It does not say the change is right, and it says nothing about a device: every test here is a host test, and no guest was booted and no device ran any of this.
+- A test that ships with a change does not show the change was needed. None of these tests was run against the code from before its change here.
+- The check runs after these merges are not part of this entry: most were cancelled when the next merge landed, and the `checks` job on #6365's merge commit reports a failure whose log we did not read.
+- #6360 changes no behaviour: it is a line in a list of known issues.
+
+## 5. iDroid kernel: a read open answers by the guest's mode, and the refusal keeps a record lock
+
+**Claim.** Every guest process shares one Linux uid, so the mode the firmware records for a file is kept beside it in `user.idroid.mode` and the kernel applies it itself. `access(2)` answered by that mode and a write open checked it; a read open did not, so `open(path, O_RDONLY)` on another app's `0600` store returned a descriptor while `access(path, R_OK)` said `EACCES`. The change answers a read open by the same mode. A host test shows the refusal, and shows that refusing the open does not release a record lock the caller already holds on the file.
+
+**Artifact.**
+
+- Pull request: https://github.com/tiann/iDroid/pull/5906, open, not merged. 3 commits, 4 files, +169 −10, head `daa3e93fd7aecca606c417c08bd57bb5191e28ef`
+- The change in `kernel/bsd.cpp`: `write_denied()` becomes `mode_denied()`, which takes the bit asked of the class (4 read, 2 write, 1 execute); `write_denied()` stays as a wrapper over it with 2, so its four call sites are unchanged. `checked_write_open()` checks the descriptor after a read open too and closes it when the mode refuses, skipped for `O_PATH`, which opens no data, and for a process the sandbox already exempts.
+- The check is decided on the pinned `O_PATH` descriptor, before any data descriptor exists. Closing any descriptor of an inode releases every POSIX record lock the process holds on it, so a check that opened and closed a data descriptor would have dropped the caller's locks.
+- Test: `tests/host/modeopentest.cpp`, new, +133. It runs four cases through the syscall layer: the app's own file opens for reading; another app's `0600` store is refused with `EACCES` and `access(2)` answers the same; the owner opens its own file and takes a write record lock with `fcntl`; after another app is refused that file, a forked child's `F_GETLK` still reports the lock held.
+- CI on that head: 17 checks, 11 passed, 6 skipped, 0 failed (fetched 2027-01-02).
+- Review: three reviews on 30 December asked for changes to the approach. The comment of 2027-01-02T08:01:10Z says the three points are answered and the regression test is in. No review has run since.
+
+**Reproduce.**
+
+```sh
+git clone --filter=blob:none https://github.com/tiann/iDroid.git
+cd iDroid
+git fetch origin pull/5906/head:pr5906
+git checkout pr5906
+IDROID_TARGET=local scripts/test-host.sh
+```
+
+On aarch64 Linux, that builds and runs the host tests including `modeopentest`. The test prints a line only when a check fails and ends with `done`; the run as a whole ends with locktest's `done`.
+
+**What it does not prove.**
+
+- Host test, no device. Nothing here shows a guest booting and an app's `open(2)` being refused on a phone. That is what a device would show.
+- The lock is a POSIX record lock on the host inode, taken through `fcntl` by the test's own process and read by a child it forks. It says the refusal does not close the descriptor that holds the lock. It says nothing about record locks taken by guest processes.
+- The change covers ordinary read opens only: `O_PATH` opens and sandbox-exempt processes are skipped on purpose, and nothing here says those paths are safe.
+- Open, not merged, and not reviewed since the commit that answers the review.
+- The test is new with the change; nobody here ran it against the code from before the change.
+
 ---
 
-Nothing on this page is supported by anything except the link beside it. If a link stops working or a number stops matching, that entry is wrong until it is fixed.
+## What we do not claim
+
+**A test that passes with and without the change proves nothing.** On 2 January a patch for [steelbrain/metal2vulkan](https://github.com/steelbrain/metal2vulkan) was to free a pass's framebuffers before the render pass object they were made with, and a test came with it. The test was run on base `9d1c797c` with only the test applied, and again with the fix applied. It passed both times: exit 0, "1 passed; 0 failed", 3.72 s and 5.09 s, on lavapipe (LLVM 22.1.2). With both lists cut to two entries, the third pass evicts the first pass and the first framebuffer at the same moment, so the free order the test asserts holds either way. The test never reaches the case the fix changes. The patch was dropped and nothing was sent to the project.
+
+That one cannot be re-run from outside: the runs are in a private repository, so they answer only to the account that holds it. What is published here is the outcome, not the artifact.
+
+---
+
+Nothing on this page is supported by anything except the link beside it, except the entry above, which says where it cannot be checked. If a link stops working or a number stops matching, that entry is wrong until it is fixed.
